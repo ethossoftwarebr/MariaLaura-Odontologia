@@ -3,16 +3,18 @@ import fs from 'fs';
 import path from 'path';
 
 /**
- * Vite plugin that updates og:image and twitter:image meta tags
- * to point to the app's opengraph image with the correct Replit domain.
+ * Vite plugin that rewrites og:image and twitter:image meta tags to an
+ * absolute URL, based on the VITE_SITE_URL env var (set in the Vercel panel).
+ * If VITE_SITE_URL is not defined, the HTML is left untouched and the
+ * relative fallback in index.html (/opengraph.jpg) is used.
  */
 export function metaImagesPlugin(): Plugin {
   return {
     name: 'vite-plugin-meta-images',
     transformIndexHtml(html) {
-      const baseUrl = getDeploymentUrl();
+      const baseUrl = getSiteUrl();
       if (!baseUrl) {
-        log('[meta-images] no Replit deployment domain found, skipping meta tag updates');
+        log('[meta-images] VITE_SITE_URL not set, keeping relative og:image');
         return html;
       }
 
@@ -55,24 +57,13 @@ export function metaImagesPlugin(): Plugin {
   };
 }
 
-function getDeploymentUrl(): string | null {
-  if (process.env.REPLIT_INTERNAL_APP_DOMAIN) {
-    const url = `https://${process.env.REPLIT_INTERNAL_APP_DOMAIN}`;
-    log('[meta-images] using internal app domain:', url);
-    return url;
-  }
-
-  if (process.env.REPLIT_DEV_DOMAIN) {
-    const url = `https://${process.env.REPLIT_DEV_DOMAIN}`;
-    log('[meta-images] using dev domain:', url);
-    return url;
-  }
-
-  return null;
+function getSiteUrl(): string | null {
+  const raw = process.env.VITE_SITE_URL;
+  if (!raw) return null;
+  // Normalize: strip trailing slash so `${baseUrl}/opengraph.jpg` is clean
+  return raw.replace(/\/+$/, '');
 }
 
 function log(...args: any[]): void {
-  if (process.env.NODE_ENV === 'production') {
-    console.log(...args);
-  }
+  console.log(...args);
 }
